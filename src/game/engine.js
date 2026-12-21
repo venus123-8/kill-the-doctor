@@ -12,8 +12,8 @@ import {createInterior,localizeSigns} from './hospital-interiors.js';
 import {DEFAULT_HOSPITAL} from './international.js';
 import {mixingYaw} from './office-mixing.js';
 import {MobileSmoothing} from './mobile-smoothing.js';
-import {renderPixelRatio,adaptRenderScale} from './render-quality.js';
-import {framePhase,poseElapsed} from './frame-pacing.js';
+import {renderPixelRatio,adaptRenderScale,minimumScale} from './render-quality.js';
+import {framePhase,poseElapsed,movementDelta} from './frame-pacing.js';
 import {CoverSystem} from './cover-system.js';
 import {CombatDamage} from './combat-damage.js';
 import {bodyHit} from './hit-regions.js';
@@ -255,6 +255,7 @@ export class GameEngine {
     if(w&&h&&(size.x!==w||size.y!==h||Math.abs(this.camera.aspect-w/h)>.001))this.resize();
   }
   applySettings(settings) {
+    if (this.renderBudget) this.renderBudget.scale=Math.max(this.renderBudget.scale,minimumScale(settings.quality,this.compatibility));
     this.settings = settings; this.audio.setSettings(settings);
     this.renderer.toneMappingExposure=1.16*THREE.MathUtils.clamp(settings.brightness??1,.75,1.75);
     this.renderer.shadowMap.enabled = !this.compatibility&&settings.quality !== 'low';if(this.mobile){this.flash.shadow.mapSize.set(512,512);this.overhead.shadow.mapSize.set(512,512);} this.resize();
@@ -860,7 +861,12 @@ export class GameEngine {
     const clearance=Math.max(.2,halfHeight*Math.hypot(1,this.camera.aspect));
     const fraction=cameraFraction(focus,orbital,obstacles,clearance);
     // Contract immediately against geometry. Recover gently once space is clear.
-    this.cameraClearance=snap?fraction:Math.min(fraction,(this.cameraClearance??fraction)+(1-Math.exp(-dt*6))*.12);
+    // Hold through brief gaps between obstacles so the view doesn't
+    // repeatedly surge outward and snap back along a row of fixtures.
+    if(snap || fraction < this.cameraClearance) this.clearanceHold=snap?0:.1;
+    else this.clearanceHold=Math.max(0,(this.clearanceHold||0)-dt);
+    const previous=this.cameraClearance??fraction;
+    this.cameraClearance=snap?fraction:Math.min(fraction,previous+(this.clearanceHold?0:Math.min(.12,fraction-previous)*(1-Math.exp(-dt*6))));
     this.camera.position.copy(focus).lerp(orbital,this.cameraClearance);
     const exit=snap?null:this.stairCameraExit;
     let blend=1;
@@ -1114,9 +1120,7 @@ export class GameEngine {
       this.mission.tick(dt); if (this.mission.result) {this.finish();return;}
       else {
         const mission=this.mission;
-        // Ordinary 15–60 fps input keeps the authored speed. A blocked
-        // renderer must not replay the stall as one long movement step.
-        const motionDt=Math.min(dt,.075,this.moveInputAt===undefined?dt:Math.max(0,(now-this.moveInputAt)/1000));
+        const motionDt=movementDelta(dt,now,this.moveInputAt);
         this.updatePlayer(dt,motionDt);if(this.mission!==mission||mission.result)return;
         if(this.introPending&&mission.elapsed>1.2){this.introPending=false;this.say('Attention medical staff. Please return to your assigned departments. Your next consultation is waiting.','PUBLIC ADDRESS');}
         for(const system of [this.incidents,this.objectives,this.covert,this.extras,this.systems,this.escapeThreats,this.arrivals]){system?.update(dt);if(this.mission!==mission||mission.result)return;}
@@ -1131,7 +1135,7 @@ export class GameEngine {
     this.updateLights();
     for (let i = this.effects.length - 1; i >= 0; i--) { const e = this.effects[i]; e.life -= dt; if (e.life <= 0) { this.scene.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh.material.dispose(); this.effects.splice(i, 1); } }
     this.renderScene();
-    if(this.renderBudget&&this.mission&&!this.paused&&!this.stairTravel&&!this.stairCameraExit&&adaptRenderScale(this.renderBudget,dt))this.resize();
+    if(this.renderBudget&&this.mission&&!this.paused&&!this.stairTravel&&!this.stairCameraExit&&adaptRenderScale(this.renderBudget,dt,minimumScale(this.settings.quality,this.compatibility)))this.resize();
     if (this.stairTravel && !this.paused) warmStairLanding(this);
     this.releaseStairGraphics();
     if(!this.paused)this.objectives?.china?.recorder.capture(frameAt);

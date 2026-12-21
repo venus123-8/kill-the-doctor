@@ -14,7 +14,14 @@ export function renderPixelRatio({mobile = false, compatibility = false, quality
   return Math.min(ratio, target, budget, recoveryTarget)*adaptiveScale;
 }
 
-export function adaptRenderScale(state,delta){
+// Keep high quality at its budgeted resolution. On balanced, avoid
+// resizing the drawing buffer in response to a single slow interval.
+export function minimumScale(quality, compatibility) {
+  if (compatibility || quality === 'low') return .68;
+  return quality === 'high' ? 1 : .9;
+}
+
+export function adaptRenderScale(state,delta,minimum=.68){
   const seconds=Math.min(delta,.1);
   state.elapsed+=seconds;
   state.frames++;
@@ -23,8 +30,10 @@ export function adaptRenderScale(state,delta){
   state.elapsed=0;
   state.frames=0;
   const prior=state.scale;
+  if(fps>=28)state.slowWindows=0;
   if(fps<28){
-    state.scale=Math.max(.68,prior*.86);
+    state.slowWindows=(state.slowWindows||0)+1;
+    if(minimum===.68 || state.slowWindows>=2)state.scale=Math.max(minimum,prior*.86);
     state.fastWindows=0;
   }else if(fps>47&&++state.fastWindows>=5){
     state.scale=Math.min(1,prior+.08);

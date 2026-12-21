@@ -17,3 +17,10 @@ export function poseElapsed(actor, now, dt) {
   actor.lastPoseAt = now;
   return elapsed;
 }
+
+// Integrate the same elapsed time as the mission clock on slow frames.
+// GameEngine.move subdivides long displacements for collision detection.
+export function movementDelta(dt, now, pressedAt) {
+  const held = pressedAt == null ? dt : Math.max(0, (now - pressedAt) / 1000);
+  return Math.min(dt, held, .25);
+}

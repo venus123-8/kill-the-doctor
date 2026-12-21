@@ -40,9 +40,12 @@ function liftLeafFinish(finish,side) {
         // Estimate coverage in screen space so the seam stays continuous
         // when it is narrower than a pixel at an oblique or distant view.
         float pixel = max(.0001, fwidth(vLiftDoorEdge));
-        float nearEdge = clamp(vLiftDoorEdge - pixel*.5, 0., 1.);
-        float farEdge = min(1., vLiftDoorEdge + pixel*.5);
-        float ktdSeam = clamp((ktdLiftReveal-nearEdge)/max(.0001,farEdge-nearEdge), 0., 1.);
+        // Filter across the shared centre edge. Clipping the pixel footprint
+        // to each leaf separately made a distant seam blink in and out.
+        float halfWidth = max(ktdLiftReveal, .85 * pixel);
+        float coverage = min(1., ktdLiftReveal / halfWidth);
+        float ktdSeam = (1. - smoothstep(halfWidth - .75 * pixel,
+          halfWidth + .75 * pixel, abs(vLiftDoorEdge))) * sqrt(coverage);
         diffuseColor.rgb *= 1. - .84 * ktdSeam;`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .86, ktdSeam);');
   };
