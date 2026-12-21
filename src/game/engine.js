@@ -102,7 +102,9 @@ export class GameEngine {
     this.renderBudget={elapsed:0,frames:0,scale:1,fastWindows:0};
     this.hospitals=[];this.handlers={};
     try{
-    this.renderer=this.createRenderer();this.smoothing=this.mobile&&!compatibility?new MobileSmoothing(this.renderer,{multisample:false}):null;
+    this.renderer=this.createRenderer();
+    const needsEdgeFiltering=this.mobile || this.renderer.getContext?.()?.getContextAttributes?.()?.antialias===false;
+    this.smoothing=needsEdgeFiltering&&!compatibility?new MobileSmoothing(this.renderer):null;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7)); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.16;
     this.renderer.domElement.setAttribute('aria-label', this.mobile ? '3D hospital game. Move with the joystick, drag to look, and tap USE to interact.' : '3D hospital game. Use WASD to move, E to interact, F for flashlight, and M for map.'); this.renderer.domElement.tabIndex = 0;
@@ -256,6 +258,7 @@ export class GameEngine {
   }
   applySettings(settings) {
     if (this.renderBudget) this.renderBudget.scale=Math.max(this.renderBudget.scale,minimumScale(settings.quality,this.compatibility));
+    if(this.smoothing)this.smoothing.quality=settings.quality;
     this.settings = settings; this.audio.setSettings(settings);
     this.renderer.toneMappingExposure=1.16*THREE.MathUtils.clamp(settings.brightness??1,.75,1.75);
     this.renderer.shadowMap.enabled = !this.compatibility&&settings.quality !== 'low';if(this.mobile){this.flash.shadow.mapSize.set(512,512);this.overhead.shadow.mapSize.set(512,512);} this.resize();

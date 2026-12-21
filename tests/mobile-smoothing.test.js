@@ -18,3 +18,29 @@ test('smoothing restores renderer state when a pass fails and releases resources
  const r=fakeRenderer(false),s=new MobileSmoothing(r),target=r.target;r.failAt=2;assert.equal(s.sceneTarget.texture.type,UnsignedByteType);assert.throws(()=>s.render(r,{},{}),/draw failed/);assert.equal(r.target,target);assert.deepEqual(r.viewport.toArray(),[2,3,100,80]);assert.deepEqual(r.scissor.toArray(),[4,5,60,40]);assert.equal(r.scissorTest,true);
  const count={scene:0,color:0,output:0,fxaa:0};for(const[key,obj]of[['scene',s.sceneTarget],['color',s.colorTarget],['output',s.output.material],['fxaa',s.fxaa.material]])obj.addEventListener('dispose',()=>count[key]++);s.dispose();s.dispose();const draws=r.draws.length;s.render(r,{},{});assert.equal(r.draws.length,draws);assert.deepEqual(count,{scene:1,color:1,output:1,fxaa:1});
 });
+
+test('four-only drivers use stable edge coverage and restore FXAA on low quality',()=>{
+ const r=fakeRenderer();
+ r.getContext=()=>({RENDERBUFFER:1,RGBA16F:2,DEPTH_COMPONENT24:3,SAMPLES:4,getInternalformatParameter:()=>[4]});
+ const s=new MobileSmoothing(r),fxaa=s.fxaa.material.fragmentShader;
+ s.render(r,{},{});
+ assert.equal(s.sceneTarget.samples,4);
+ assert.notEqual(s.fxaa.material.fragmentShader,fxaa);
+ const changes=[];
+ s.sceneTarget.addEventListener('dispose',()=>changes.push('released'));
+ s.render(r,{},{});
+ assert.equal(changes.length,0);
+ s.quality='low';
+ s.render(r,{},{});
+ assert.equal(changes.length,1);
+ assert.equal(s.sceneTarget.samples,0);
+ assert.equal(s.fxaa.material.fragmentShader,fxaa);
+ s.quality='balanced';
+ s.render(r,{},{});
+ assert.equal(s.sceneTarget.samples,4);
+ r.width=2400;
+ r.height=1600;
+ s.render(r,{},{});
+ assert.equal(s.sceneTarget.samples,0);
+ s.dispose();
+});
