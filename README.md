@@ -84,4 +84,4 @@ See [MOBILE.md](MOBILE.md) for APKs, iOS Simulator apps, release bundles/archive
 
 `window.__ktd` is a mutable testing bridge available only in development/native-test builds. Production packages omit it. `sources/` in the parent project is synced read-only reference material.
 
-International Story starts in France on GitHub Pages. Winning unlocks the next destination and completed missions remain replayable. Local development and native test builds also offer Story exploration. Run `VITE_KTD_PLAYER_MODE=1 npm run dev` to check player progression locally.
+GitHub Pages temporarily opens all ten Story destinations for editing without marking any mission complete or changing Freeplay unlocks. Local development and native test builds also offer Story exploration. Run `VITE_KTD_PLAYER_MODE=1 npm run dev` to check player progression locally.

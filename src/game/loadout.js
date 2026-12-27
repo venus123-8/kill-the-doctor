@@ -79,6 +79,13 @@ export function gasBlocked(save,random=Math.random){return maskProtects(save)||!
 export function hasMask(save){return !!(save.upgrades?.mask||save.upgrades?.n95||save.upgrades?.regularMask);}
 export const STAFF_BONUS=25;
 export function mayHitStaff(mission,npc){return npc.id==='target'||mission.type==='standard'&&!!npc.wasHidden||!!(mission.policeAlert&&['security','police'].includes(npc.role))||!!(mission.targetDown&&(npc.complicity||npc.operationDoctor||['security','police'].includes(npc.role)));}
+// A target who sees the draw flees via TargetThreat. Only another
+// observer facing the player can report it, even at arm's length.
+export function targetMissionObserver(n,player){
+  if(n.id==='target'||n.hiddenDormant||n.reporting)return false;
+  const yaw=n.visual.root.rotation.y;
+  return (player.x-n.pos.x)*Math.sin(yaw)+(player.z-n.pos.z)*Math.cos(yaw)>0;
+}
 export function seesDrawnWeapon(observer,player,yaw,visible,range=11){
   if(!visible)return false;const dx=player.x-observer.x,dz=player.z-observer.z,d=Math.hypot(dx,dz);
   return d<range&&(d<2.5||(dx*Math.sin(yaw)+dz*Math.cos(yaw))/Math.max(d,.001)>.1);

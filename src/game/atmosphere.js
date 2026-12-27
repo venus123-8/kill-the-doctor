@@ -140,6 +140,15 @@ export class HospitalLife {
     actor.speakingUntil=e.mission.elapsed+Math.max(4,text.length*.07,(countryTake?.duration||0)/.9+.3);
   }
   privacyWitness(room){if(room&&this.engine.covert?.advanced?.room?.id===room.id&&this.engine.covert.advanced.floor===room?.floor)return null;
+    // Emergency normally admits visitors. The assigned consultation is private.
+    const exam=this.targetCase;
+    if(room?.kind==='emergency'&&exam?.room.id===room.id&&exam.room.floor===this.engine.floor){
+      const {doctor,appointment}=exam;
+      if(appointment.completed||appointment.startedAt===null||doctor.dead||doctor.targetFlee||
+        doctor.evacuated||doctor.floor!==this.engine.floor||this.engine.mission.targetDown||
+        this.engine.systems?.evacuating||this.engine.mission.state==='escape')return null;
+      return privacyRoomAt(this.engine.levels[doctor.floor],doctor.pos)?.id===room.id?doctor:null;
+    }
     if(this.engine.systems?.evacuating||this.engine.mission.state==='escape'||!room||room.kind==='emergency'||(!CLINICAL_KINDS.includes(room.kind)&&!['office','lab'].includes(room.kind)))return null;
     const e=this.engine;if(e.covert?.office?.id===room.id&&e.covert.officeFloor===e.floor&&!e.covert.documentTaken)return null;if(e.objectives?.china?.office.id===room.id||e.objectives?.keyOffices?.entries.some(a=>a.room.id===room.id))return null;if(e.targetOffice?.manages(room,e.floor)||this.targetCase?.room.id===room.id&&this.targetCase.appointment.completed)return null;
     return e.npcs.filter(n=>n.floor===e.floor&&e.levels[n.floor].cells.get(`${Math.round(n.pos.x/3+11)},${Math.round(n.pos.z/3+11)}`)?.room===room.id&&!n.dead&&!n.evacuated&&!n.reporting&&['doctor','nurse'].includes(n.role)).sort((a,b)=>(a.id==='target'?0:a.role==='nurse'?1:2)-(b.id==='target'?0:b.role==='nurse'?1:2)||dist(e.playerPos,a.pos)-dist(e.playerPos,b.pos))[0]||null;

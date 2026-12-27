@@ -4,7 +4,7 @@ import {EgressNavigation} from './egress.js';
 import * as THREE from 'three';
 import {tileAt,key} from './layout.js';
 import {WITNESS_LINES} from './life-rules.js';
-import {seesDrawnWeapon} from './loadout.js';
+import {seesDrawnWeapon,targetMissionObserver} from './loadout.js';
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export function securityAlert(m){if(m.type==='rescue'&&!m.policeAlert)return false;if(m.china&&!m.policeAlert)return false;return m.suspicion>80||m.state==='escape'&&(!m.china||!!m.policeAlert);}
 export class MissionSystems{
@@ -78,6 +78,7 @@ export class MissionSystems{
       this.scan=.18;let reporting=e.npcs.filter(n=>n.reporting&&!n.dead).length;
       for(const n of e.npcs){
         if(reporting>=3||e.mission.state==='escape'&&(!e.mission.china||e.mission.policeAlert))break;if(n.id==='target'||n.dead||n.evacuated||n.baby||n.blind||n.rescuePatient||n.lying||n.reporting||n.recruit?.state==='recruited'||n.floor!==e.floor)continue;
+        if(e.mission.type==='standard'&&!targetMissionObserver(n,e.playerPos))continue;
         const visible=distance(n.pos,e.playerPos)<(e.mission.challenge?.witnessRange||11)&&e.lineOfSight(n.pos,e.playerPos);
         if(seesDrawnWeapon(n.pos,e.playerPos,n.visual.root.rotation.y,visible,e.mission.challenge?.witnessRange||11)){if(e.mission.type==='standard'&&!e.mission.targetDown&&!e.mission.legitimateDraw){e.mission.finish(false,'A witness saw your weapon before a legitimate target confrontation.');e.finish();return;}this.witness(n);reporting++;}
       }

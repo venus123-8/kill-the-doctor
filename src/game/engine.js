@@ -51,7 +51,7 @@ import {makeNavigation,nearestSpawnPoint,segmentBox} from './navigation.js';
 import {segmentDoor3D,bodyPenetration,circleOverlapsDoor,obstacleBounds,circleOverlaps,cameraFraction,segmentHit3D,blocksBody,interactionScore,STRUCTURE_CLEARANCE} from './collision.js';
 import * as THREE from 'three';
 import { makeLayout, TILE, world, tileAt, key, findPath, hospitalHasLift, edgeKey, ALL_FLOORS as FLOORS, FLOOR_THEMES, missionFloorIds, publicFloorIds } from './layout.js';
-import {profileFor,weaponInfo,maskProtects,gasBlocked,hasMask,mayHitStaff,seesDrawnWeapon,STAFF_BONUS} from './loadout.js';
+import {profileFor,weaponInfo,maskProtects,gasBlocked,hasMask,mayHitStaff,seesDrawnWeapon,targetMissionObserver,STAFF_BONUS} from './loadout.js';
 import {MissionSystems,securityAlert} from './systems.js';
 import {weaponModel,playerAccessories} from './gear.js';
 import { STAFF } from './mission.js';
@@ -639,7 +639,7 @@ export class GameEngine {
     this.finish();
     return true;
   }
-  weaponWitness(patientsOnly=false,eligible=()=>true){return this.npcs.find(n=>eligible(n)&&(!patientsOnly||n.role==='patient')&&!n.dead&&!n.evacuated&&!n.baby&&!n.blind&&!n.lying&&(!n.rescuePatient||this.mission.type!=='standard')&&n.recruit?.state!=='recruited'&&n.floor===this.floor&&seesDrawnWeapon(n.pos,this.playerPos,n.visual.root.rotation.y,this.lineOfSight(n.pos,this.playerPos),this.mission.challenge?.witnessRange||11));}
+  weaponWitness(patientsOnly=false,eligible=()=>true){return this.npcs.find(n=>eligible(n)&&(!patientsOnly||n.role==='patient')&&!n.dead&&!n.evacuated&&!n.baby&&!n.blind&&!n.lying&&(!n.rescuePatient||this.mission.type!=='standard')&&n.recruit?.state!=='recruited'&&n.floor===this.floor&&(this.mission.type!=='standard'||targetMissionObserver(n,this.playerPos))&&seesDrawnWeapon(n.pos,this.playerPos,n.visual.root.rotation.y,this.lineOfSight(n.pos,this.playerPos),this.mission.challenge?.witnessRange||11));}
   setAiming(value){if(value&&!this.mission?.photoOnly&&!this.weaponDrawn&&!this.drawWeapon({aiming:true}))return;this.aiming=!!value;}
   toggleAim(){this.setAiming(!this.aiming);this.emitHUD();}
   toggleWeapon(){if(this.paused)return;if(this.mission?.photoOnly){this.setAiming(!this.aiming);this.notify(this.aiming?'Camera ready · center the evidence and take a photo':'Camera lowered');this.emitHUD();return;}if(!this.weaponDrawn){if(!this.drawWeapon())return;}else this.weaponDrawn=false;if(!this.weaponDrawn)this.aiming=false;this.notify(this.weaponDrawn?'Weapon drawn · stay out of sight':'Weapon holstered');this.emitHUD();}
