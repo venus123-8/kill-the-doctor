@@ -39,10 +39,10 @@ export function countryFor(save){
  return pendingFlight(save)?.to||COUNTRIES.find(c=>!completed.includes(c.id))||COUNTRIES.at(-1);
 }
 
-// Keep the public Story destinations open for the current editing period.
+// Public builds follow campaign progress. Exploration is for local QA only.
 export const STORY_EXPLORATION_UNLOCKED=Boolean(
  (import.meta.env?.DEV&&import.meta.env.VITE_KTD_PLAYER_MODE!=='1')||
- import.meta.env?.MODE==='native-test'||import.meta.env?.MODE==='github-pages'
+ import.meta.env?.MODE==='native-test'
 );
 export function storyCountries(save){
  if(STORY_EXPLORATION_UNLOCKED)return COUNTRIES;

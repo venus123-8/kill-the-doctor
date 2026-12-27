@@ -126,7 +126,7 @@ export class GameEngine {
     this.muzzle = new THREE.PointLight('#ddeaff', 0, 6); this.scene.add(this.muzzle);
     this.clock = new THREE.Clock(); this.ready = false; this.error = null;
     this.bindEvents();
-    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver = new ResizeObserver(this.handlers.resize);
     this.resizeObserver.observe(this.container);
     window.visualViewport?.addEventListener('resize',this.handlers.resize);
     this.resize(); this.applySettings(settings);
@@ -197,7 +197,7 @@ export class GameEngine {
       },
       keyup: e => this.keys.delete(e.code),
       blur: () => { this.keys.clear(); this.aiming = false; if (!this.phoneOpen&&!this.instrumentView&&this.mission && !this.paused && !this.mission.result) this.hooks.pause?.(); },
-      resize: () => this.resize(),
+      resize: () => { this.viewportDirty=true; },
       mousemove: e => {
         if (this.paused || (this.phoneOpen&&!this.phoneCollapsed) || this.instrumentView || !this.mission) return;
         if (document.pointerLockElement === this.renderer.domElement || this.dragging) {
@@ -246,10 +246,14 @@ export class GameEngine {
   resize() {
     const w=this.container.clientWidth,h=this.container.clientHeight;
     if(!w||!h)return;
-    const ratio=renderPixelRatio({mobile:this.mobile,compatibility:this.compatibility,quality:this.settings.quality,deviceRatio:devicePixelRatio,width:w,height:h,adaptiveScale:this.renderBudget?.scale});if(Math.abs(this.renderer.getPixelRatio()-ratio)>.001)this.renderer.setPixelRatio(ratio);
+    const ratio=renderPixelRatio({mobile:this.mobile,compatibility:this.compatibility,quality:this.settings.quality,deviceRatio:devicePixelRatio,width:w,height:h,adaptiveScale:this.renderBudget?.scale});
+    const size=this.renderer.getSize(this.renderSize);
+    if(size.x!==w || size.y!==h || Math.abs(this.renderer.getPixelRatio()-ratio)>.001){
+      this.renderer.setDrawingBufferSize(w,h,ratio);
+    }
+    this.viewportDirty=false;
     this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
-    // CSS owns canvas size. Inline pixel heights become stale on iOS browser toolbars.
-    this.renderer.setSize(w,h,false);
+
   }
   syncViewport() {
     const w=this.container.clientWidth,h=this.container.clientHeight;
@@ -308,6 +312,7 @@ export class GameEngine {
     await task.stage('Preparing graphics',.90,'Getting the entrance, lights and characters ready');
     await prepareGameplayGraphics(this,task);
     await task.stage('Opening the hospital',.98,'Drawing your first frame');
+    if(this.viewportDirty)this.resize();
     drawFirstGameplayFrame(this);task.check();
     this.paused=document.hidden||pauseRevision!==this.pauseRevision;this.clock.getDelta();this.lastFrameAt=-Infinity;
     this.audio.settings.suppressor=!!mission.save.upgrades.suppressor;this.audio.footwearLevel=mission.save.upgrades.shoes||0;this.introPending=true;
@@ -1137,8 +1142,11 @@ export class GameEngine {
     }
     this.updateLights();
     for (let i = this.effects.length - 1; i >= 0; i--) { const e = this.effects[i]; e.life -= dt; if (e.life <= 0) { this.scene.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh.material.dispose(); this.effects.splice(i, 1); } }
-    this.renderScene();
+    // Resizing a WebGL canvas clears its pixels. Apply changes before drawing
+    // so the compositor never sees an empty buffer between gameplay frames.
+    if(this.viewportDirty)this.resize();
     if(this.renderBudget&&this.mission&&!this.paused&&!this.stairTravel&&!this.stairCameraExit&&adaptRenderScale(this.renderBudget,dt,minimumScale(this.settings.quality,this.compatibility)))this.resize();
+    this.renderScene();
     if (this.stairTravel && !this.paused) warmStairLanding(this);
     this.releaseStairGraphics();
     if(!this.paused)this.objectives?.china?.recorder.capture(frameAt);
