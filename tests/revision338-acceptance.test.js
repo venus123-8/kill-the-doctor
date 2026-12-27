@@ -53,7 +53,7 @@ test('the actual rifle shot traverses an office pane, while pistol fire, its met
 });
 
 test('a witnessed deliberate aim is valid while a witnessed public draw fails immediately',()=>{
- for(const deliberate of[true,false]){const e=hospitalSim('france');try{const n=e.npcs.find(n=>n.id==='target');e.npcs=[n];n.pos.set(0,0,18);e.playerPos.set(0,0,24);e.hospitals[0].colliders=[];e.spawnNPC({name:'Visitor'},'patient',0,{x:.5,z:24.4},null,'witness');e.lineOfSight=()=>true;const ray=new T.Ray(new T.Vector3(0,1.68,24),new T.Vector3(0,0,-1));assert.equal(e.drawWeapon({aiming:deliberate,ray}),deliberate);if(deliberate){assert.equal(e.mission.legitimateDraw,true);e.systems.update(.2);assert.equal(e.mission.result,null);assert.equal(e.npcs[1].targetWarning,true);}else assert.equal(e.mission.result.success,false);}finally{disposeSim(e);}}
+ for(const deliberate of[true,false]){const e=hospitalSim('france');try{const n=e.npcs.find(n=>n.id==='target');e.npcs=[n];n.pos.set(0,0,18);e.playerPos.set(0,0,24);e.hospitals[0].colliders=[];e.spawnNPC({name:'Visitor'},'patient',0,{x:.5,z:24.4},null,'witness').visual.root.rotation.y=Math.PI;e.lineOfSight=()=>true;const ray=new T.Ray(new T.Vector3(0,1.68,24),new T.Vector3(0,0,-1));assert.equal(e.drawWeapon({aiming:deliberate,ray}),deliberate);if(deliberate){assert.equal(e.mission.legitimateDraw,true);e.systems.update(.2);assert.equal(e.mission.result,null);assert.equal(e.npcs[1].targetWarning,true);}else assert.equal(e.mission.result.success,false);}finally{disposeSim(e);}}
 });
 
 test('the warned clinician steps aside at the actual doorway and leaves a passable exit',()=>{
